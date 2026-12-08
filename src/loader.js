@@ -111,7 +111,6 @@ export function createRedBullLoader() {
     scale: 1.5,
     transformOrigin: 'center center',
   });
-  gsap.set(viewerCanvas, { yPercent: 0, opacity: 1 });
   updatePercentText();
 
   // Symmetric open/close timeline (horizontal on desktop, up-and-down on phone/tablet)

@@ -58,6 +58,7 @@ export function createTyreSmokeEffect(scene) {
     smokeTexture.offset.y = 1 - (row + 1) * stepY;
   }
 
+  
   return {
     play(rearWheelNode, { flipX = false } = {}) {
       if (rearWheelNode) {
