@@ -23,6 +23,7 @@ const TIMER_SECONDS = 2.0;
  * 5. Calls splitTl.reverse() with symmetric power3.inOut so closing mirrors opening smoothly.
  */
 export function createRedBullLoader() {
+  const appContainer = document.getElementById('app');
   const loaderOverlay = document.getElementById('loaderOverlay');
   const heroBackdrop = document.getElementById('heroBackdrop');
   const wordRed = document.getElementById('wordRed');
@@ -32,7 +33,6 @@ export function createRedBullLoader() {
   const loadingLabel = document.getElementById('loadingLabel');
   const loadingPercent = document.getElementById('loadingPercent');
   const viewerCanvas = document.getElementById('viewer-canvas');
-  const sceneHud = document.getElementById('sceneHud');
 
   // Mirror the exact REDBULL wordmark behind the 3D canvas
   if (heroBackdrop && wordRed && wordBull) {
@@ -180,13 +180,13 @@ export function createRedBullLoader() {
         loaderSvgHeight > 0 && heroSvgHeight > 0 ? loaderSvgHeight / heroSvgHeight : 0.65;
 
       gsap.set(heroBackdrop, {
+        visibility: 'visible',
         scale: startBackdropScale,
-        backgroundColor: '#3465A7',
         color: '#EFEE32',
         transformOrigin: 'center center',
       });
 
-      // Swap seamlessly to #heroBackdrop, then mount 3D scene while off-screen below
+      // Swap seamlessly to #heroBackdrop on the same blue #app background, then mount 3D scene
       loaderOverlay.classList.add('is-done');
 
       if (mountSceneCallback) {
@@ -194,17 +194,25 @@ export function createRedBullLoader() {
         mountSceneCallback = null;
       }
 
-      // Wait two frames so WebGL shader/texture upload finishes before GSAP animates to sharp 1:1 scale
+      // Wait two frames so WebGL shader/texture upload finishes before GSAP animates
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           const revealTl = gsap.timeline();
 
           revealTl
             .to(
+              [document.documentElement, document.body, appContainer],
+              {
+                backgroundColor: '#E4332A',
+                duration: 0.85,
+                ease: 'power4.out',
+              },
+              0
+            )
+            .to(
               heroBackdrop,
               {
                 scale: 1,
-                backgroundColor: '#E4332A',
                 color: '#ECE8DC',
                 duration: 0.85,
                 ease: 'power4.out',
@@ -220,15 +228,6 @@ export function createRedBullLoader() {
                 ease: 'power4.out',
               },
               '>'
-            )
-            .to(
-              sceneHud,
-              {
-                opacity: 0.9,
-                duration: 0.55,
-                ease: 'power2.out',
-              },
-              '-=0.45'
             );
         });
       });
