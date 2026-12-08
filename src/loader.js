@@ -24,6 +24,7 @@ const TIMER_SECONDS = 2.0;
  */
 export function createRedBullLoader() {
   const appContainer = document.getElementById('app');
+  const paperOverlay = document.getElementById('paperOverlay');
   const loaderOverlay = document.getElementById('loaderOverlay');
   const heroBackdrop = document.getElementById('heroBackdrop');
   const wordRed = document.getElementById('wordRed');
@@ -32,9 +33,8 @@ export function createRedBullLoader() {
   const imageWrapper = document.getElementById('imageWrapper');
   const loadingLabel = document.getElementById('loadingLabel');
   const loadingPercent = document.getElementById('loadingPercent');
-  const viewerCanvas = document.getElementById('viewer-canvas');
 
-  // Mirror the exact REDBULL wordmark behind the 3D canvas
+  // Mirror the exact REDBULL Changa One wordmark behind the 3D canvas
   if (heroBackdrop && wordRed && wordBull) {
     const redClone = wordRed.cloneNode(true);
     const bullClone = wordBull.cloneNode(true);
@@ -63,6 +63,7 @@ export function createRedBullLoader() {
   let timerFinished = false;
   let outroPlayed = false;
   let mountSceneCallback = null;
+  let driveInCallback = null;
 
   const counter = { value: 0 };
   const timer = { value: 0 };
@@ -91,26 +92,26 @@ export function createRedBullLoader() {
     imageContainer,
     isVerticalLayout
       ? {
-          width: 'var(--frame-w)',
-          height: 0,
-          marginLeft: 0,
-          marginRight: 0,
-          marginTop: 'calc(var(--join-gap) / 2)',
-          marginBottom: 'calc(var(--join-gap) / 2)',
-          transformOrigin: 'center center',
-        }
+        width: 'var(--frame-w)',
+        height: 0,
+        marginLeft: 0,
+        marginRight: 0,
+        marginTop: 'calc(var(--join-gap) / 2)',
+        marginBottom: 'calc(var(--join-gap) / 2)',
+        transformOrigin: 'center center',
+      }
       : {
-          width: 0,
-          marginLeft: 'calc(var(--join-gap) / 2)',
-          marginRight: 'calc(var(--join-gap) / 2)',
-          transformOrigin: 'center center',
-        }
+        width: 0,
+        marginLeft: 'calc(var(--join-gap) / 2)',
+        marginRight: 'calc(var(--join-gap) / 2)',
+        transformOrigin: 'center center',
+      }
   );
   gsap.set(imageWrapper, {
     scale: 1.5,
     transformOrigin: 'center center',
   });
-  gsap.set(viewerCanvas, { yPercent: 100, opacity: 1 });
+  gsap.set(viewerCanvas, { yPercent: 0, opacity: 1 });
   updatePercentText();
 
   // Symmetric open/close timeline (horizontal on desktop, up-and-down on phone/tablet)
@@ -119,19 +120,19 @@ export function createRedBullLoader() {
     imageContainer,
     isVerticalLayout
       ? {
-          height: 'var(--frame-h)',
-          marginTop: 'var(--frame-gap)',
-          marginBottom: 'var(--frame-gap)',
-          duration: EXPAND_SECONDS,
-          ease: 'power3.inOut',
-        }
+        height: 'var(--frame-h)',
+        marginTop: 'var(--frame-gap)',
+        marginBottom: 'var(--frame-gap)',
+        duration: EXPAND_SECONDS,
+        ease: 'power3.inOut',
+      }
       : {
-          width: 'var(--frame-w)',
-          marginLeft: 'var(--frame-gap)',
-          marginRight: 'var(--frame-gap)',
-          duration: EXPAND_SECONDS,
-          ease: 'power3.inOut',
-        }
+        width: 'var(--frame-w)',
+        marginLeft: 'var(--frame-gap)',
+        marginRight: 'var(--frame-gap)',
+        duration: EXPAND_SECONDS,
+        ease: 'power3.inOut',
+      }
   );
 
   // Inner image scales from 1.5 -> 1 while container expands (before images swap)
@@ -167,23 +168,54 @@ export function createRedBullLoader() {
     },
   });
 
+  let heroRevealed = false;
+
+  function computeHeroScaleY() {
+    const heroRedText = heroBackdrop.querySelector('.word-red .word-text');
+    if (!heroRedText) return 1.8;
+    const prevTransform = heroBackdrop.style.transform;
+    heroBackdrop.style.transform = 'none';
+    const naturalHeight = heroRedText.getBoundingClientRect().height;
+    heroBackdrop.style.transform = prevTransform;
+    const isCompact = window.matchMedia('(max-width: 1024px)').matches;
+    const targetHeight = isCompact
+      ? Math.min(240, Math.max(110, window.innerHeight * 0.28))
+      : Math.min(580, Math.max(220, window.innerHeight * 0.6));
+    return naturalHeight > 0 ? targetHeight / naturalHeight : 1.8;
+  }
+
+  window.addEventListener('resize', () => {
+    if (!heroRevealed) return;
+    gsap.set(heroBackdrop, { scaleX: 1, scaleY: computeHeroScaleY(), y: 0 });
+  });
+
   function playOutro() {
     if (outroPlayed) return;
     outroPlayed = true;
 
     splitTl.eventCallback('onReverseComplete', () => {
-      // Match #heroBackdrop's initial downscaled transform to loader's exact wordmark height
-      const loaderSvgHeight = wordRed.getBoundingClientRect().height;
-      const heroSvg = heroBackdrop.querySelector('.word-svg');
-      const heroSvgHeight = heroSvg ? heroSvg.getBoundingClientRect().height : 0;
-      const startBackdropScale =
-        loaderSvgHeight > 0 && heroSvgHeight > 0 ? loaderSvgHeight / heroSvgHeight : 0.65;
+      // Match #heroBackdrop's initial downscaled width, height & center Y to loader's exact wordmark
+      const wordRedRect = wordRed.getBoundingClientRect();
+      const startY = wordRedRect.top - 5;
+      const heroRedText = heroBackdrop.querySelector('.word-red .word-text');
+      const heroRedRect = heroRedText ? heroRedText.getBoundingClientRect() : null;
+      const startScaleX =
+        wordRedRect.width > 0 && heroRedRect && heroRedRect.width > 0
+          ? wordRedRect.width / heroRedRect.width
+          : 0.65;
+      const startScaleY =
+        wordRedRect.height > 0 && heroRedRect && heroRedRect.height > 0
+          ? wordRedRect.height / heroRedRect.height
+          : 0.45;
+      const targetScaleY = computeHeroScaleY();
 
       gsap.set(heroBackdrop, {
         visibility: 'visible',
-        scale: startBackdropScale,
+        scaleX: startScaleX,
+        scaleY: startScaleY,
+        y: startY,
         color: '#EFEE32',
-        transformOrigin: 'center center',
+        transformOrigin: 'center top',
       });
 
       // Swap seamlessly to #heroBackdrop on the same blue #app background, then mount 3D scene
@@ -197,13 +229,26 @@ export function createRedBullLoader() {
       // Wait two frames so WebGL shader/texture upload finishes before GSAP animates
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          const revealTl = gsap.timeline();
+          const revealTl = gsap.timeline({
+            onComplete: () => {
+              heroRevealed = true;
+            },
+          });
 
           revealTl
             .to(
               [document.documentElement, document.body, appContainer],
               {
-                backgroundColor: '#E4332A',
+                backgroundColor: '#0A4409',
+                duration: 0.85,
+                ease: 'power4.out',
+              },
+              0
+            )
+            .to(
+              paperOverlay,
+              {
+                opacity: 0.72,
                 duration: 0.85,
                 ease: 'power4.out',
               },
@@ -212,23 +257,21 @@ export function createRedBullLoader() {
             .to(
               heroBackdrop,
               {
-                scale: 1,
-                color: '#ECE8DC',
+                scaleX: 1,
+                scaleY: targetScaleY,
+                y: 0,
+                color: '#B6FE00',
                 duration: 0.85,
                 ease: 'power4.out',
-                clearProps: 'transform',
               },
               0
             )
-            .to(
-              viewerCanvas,
-              {
-                yPercent: 0,
-                duration: 1.0,
-                ease: 'power4.out',
-              },
-              '>'
-            );
+            .call(() => {
+              if (driveInCallback) {
+                driveInCallback();
+                driveInCallback = null;
+              }
+            }, null, 0.5);
         });
       });
     });
@@ -242,10 +285,12 @@ export function createRedBullLoader() {
     splitTl.reverse();
   }
 
-  // Pre-decode all WebP images before starting the sequence
-  Promise.all(
-    images.map((img) => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()))
-  ).then(() => {
+  // Pre-decode all WebP images and load Changa One font before starting the sequence
+  const fontReady = document.fonts ? document.fonts.ready : Promise.resolve();
+  Promise.all([
+    fontReady,
+    ...images.map((img) => (img.decode ? img.decode().catch(() => { }) : Promise.resolve())),
+  ]).then(() => {
     gsap.delayedCall(HOLD_SECONDS, () => {
       splitTl.eventCallback('onComplete', () => {
         timerTl.play();
@@ -275,10 +320,11 @@ export function createRedBullLoader() {
       const nextPercent = Math.min(96, Math.max(72, modelPercent + 4));
       this.setProgress(nextPercent);
     },
-    complete(onMountScene) {
+    complete(onMountScene, onDriveIn) {
       modelLoaded = true;
       modelPercent = 100;
       mountSceneCallback = onMountScene || null;
+      driveInCallback = onDriveIn || null;
       if (timerFinished) {
         gsap.to(counter, {
           value: 100,
