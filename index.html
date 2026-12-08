@@ -4,19 +4,92 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Red Bull Studio 06 — 3D Viewer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="app">
+      <div id="heroBackdrop" class="hero-backdrop" aria-hidden="true"></div>
       <canvas id="viewer-canvas"></canvas>
 
-      <div id="loading-overlay" class="loading-overlay">
-        <div class="loading-card">
-          <div class="loading-title">Loading Red-Bull-Studio-06.glb</div>
-          <div class="loading-bar-track">
-            <div id="loading-bar-fill" class="loading-bar-fill"></div>
+      <div id="loaderOverlay" class="loader-overlay" aria-live="polite">
+        <div class="loader-stage">
+          <div id="wordRed" class="word-group word-red" aria-label="RED">
+            <svg
+              class="word-svg"
+              viewBox="0 0 404 160"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <!-- R -->
+              <path
+                fill-rule="evenodd"
+                clip-rule="evenodd"
+                fill="currentColor"
+                d="M12 0H94C114 0 130 16 130 36V56C130 69 121 79 109 82C122 85 130 96 130 110V150C130 155.5 125.5 160 120 160H82C76.5 160 72 155.5 72 150V106C72 100.5 67.5 96 62 96H54C49.5 96 46 99.5 46 104V150C46 155.5 41.5 160 36 160H12C5.4 160 0 154.6 0 148V12C0 5.4 5.4 0 12 0ZM54 34C50.7 34 48 36.7 48 40V58C48 61.3 50.7 64 54 64H70C73.3 64 76 61.3 76 58V40C76 36.7 73.3 34 70 34H54Z"
+              />
+              <!-- E -->
+              <path
+                fill="currentColor"
+                d="M152 0H254C259.5 0 264 4.5 264 10V34C264 38.4 260.4 42 256 42H194C190.7 42 188 44.7 188 48V52C188 55.3 190.7 58 194 58H244C248.4 58 252 61.6 252 66V94C252 98.4 248.4 102 244 102H194C190.7 102 188 104.7 188 108V112C188 115.3 190.7 118 194 118H256C260.4 118 264 121.6 264 126V150C264 155.5 259.5 160 254 160H152C145.4 160 140 154.6 140 148V12C140 5.4 145.4 0 152 0Z"
+              />
+              <!-- D -->
+              <path
+                fill-rule="evenodd"
+                clip-rule="evenodd"
+                fill="currentColor"
+                d="M286 0H360C384.3 0 404 19.7 404 44V116C404 140.3 384.3 160 360 160H286C279.4 160 274 154.6 274 148V12C274 5.4 279.4 0 286 0ZM334 36C328.5 36 324 40.5 324 46V114C324 119.5 328.5 124 334 124H342C347.5 124 352 119.5 352 114V46C352 40.5 347.5 36 342 36H334Z"
+              />
+            </svg>
           </div>
-          <div id="loading-status" class="loading-status">Initializing studio…</div>
+
+          <div id="imageContainer" class="image-container" aria-hidden="true">
+            <div id="imageWrapper" class="image-wrapper"></div>
+          </div>
+
+          <div id="wordBull" class="word-group word-bull" aria-label="BULL">
+            <svg
+              class="word-svg"
+              viewBox="0 0 514 160"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <!-- B -->
+              <path
+                fill-rule="evenodd"
+                clip-rule="evenodd"
+                fill="currentColor"
+                d="M12 0H96C114.8 0 130 15.2 130 34V54C130 66.4 122.4 76.9 111.5 80C122.4 83.1 130 93.6 130 106V124C130 143.9 113.9 160 94 160H12C5.4 160 0 154.6 0 148V12C0 5.4 5.4 0 12 0ZM54 32C50.7 32 48 34.7 48 38V58C48 61.3 50.7 64 54 64H70C73.3 64 76 61.3 76 58V38C76 34.7 73.3 32 70 32H54ZM54 96C50.7 96 48 98.7 48 102V122C48 125.3 50.7 128 54 128H72C75.3 128 78 125.3 78 122V102C78 98.7 75.3 96 72 96H54Z"
+              />
+              <!-- U -->
+              <path
+                fill="currentColor"
+                d="M152 0H180C185.5 0 190 4.5 190 10V106C190 112.6 195.4 118 202 118H208C214.6 118 220 112.6 220 106V10C220 4.5 224.5 0 230 0H258C264.6 0 270 5.4 270 12V122C270 143 253 160 232 160H178C157 160 140 143 140 122V12C140 5.4 145.4 0 152 0Z"
+              />
+              <!-- L -->
+              <path
+                fill="currentColor"
+                d="M292 0H322C327.5 0 332 4.5 332 10V104C332 108.4 335.6 112 340 112H382C387.5 112 392 116.5 392 122V150C392 155.5 387.5 160 382 160H292C285.4 160 280 154.6 280 148V12C280 5.4 285.4 0 292 0Z"
+              />
+              <!-- L -->
+              <path
+                fill="currentColor"
+                d="M414 0H444C449.5 0 454 4.5 454 10V104C454 108.4 457.6 112 462 112H504C509.5 112 514 116.5 514 122V150C514 155.5 509.5 160 504 160H414C407.4 160 402 154.6 402 148V12C402 5.4 407.4 0 414 0Z"
+              />
+            </svg>
+          </div>
+        </div>
+
+        <div class="loader-footer">
+          <span id="loadingLabel" class="loader-meta">(LOADING)</span>
+          <span id="loadingPercent" class="loader-meta loader-percent">0%</span>
         </div>
       </div>
     </div>

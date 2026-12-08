@@ -1,13 +1,23 @@
 import * as THREE from 'three';
+import gsap from 'gsap';
+import Lenis from 'lenis';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import modelUrl from '../Red-Bull-Studio-06.glb?url';
+import { createRedBullLoader } from './loader.js';
+
+const lenis = new Lenis({
+  smoothWheel: true,
+});
+
+gsap.ticker.add((time) => {
+  lenis.raf(time * 1000);
+});
+gsap.ticker.lagSmoothing(0);
 
 const canvas = document.getElementById('viewer-canvas');
-const loadingOverlay = document.getElementById('loading-overlay');
-const loadingBarFill = document.getElementById('loading-bar-fill');
-const loadingStatus = document.getElementById('loading-status');
+const redBullLoader = createRedBullLoader();
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -20,8 +30,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = false;
 
 const scene = new THREE.Scene();
 
@@ -54,10 +63,6 @@ scene.add(hemiLight);
 
 const keyLight = new THREE.DirectionalLight(0xfffaf2, 2.2);
 keyLight.position.set(-6, 10, 7);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
-keyLight.shadow.bias = -0.0004;
-keyLight.shadow.normalBias = 0.02;
 scene.add(keyLight);
 scene.add(keyLight.target);
 
@@ -69,19 +74,20 @@ const rimLight = new THREE.DirectionalLight(0xffffff, 1.35);
 rimLight.position.set(-3, 6, -9);
 scene.add(rimLight);
 
-const shadowFloor = new THREE.Mesh(
-  new THREE.CircleGeometry(30, 72),
-  new THREE.ShadowMaterial({ opacity: 0.28 })
-);
-shadowFloor.rotation.x = -Math.PI / 2;
-shadowFloor.position.y = 0;
-shadowFloor.receiveShadow = true;
-scene.add(shadowFloor);
-
 const defaultView = {
   position: new THREE.Vector3(-4.5, 2.2, 5.2),
   target: new THREE.Vector3(0, 0.55, 0),
 };
+const defaultDirection = new THREE.Vector3(-0.76, 0.34, 0.84).normalize();
+let modelSphereRadius = 0;
+
+function computeResponsiveDistance(radius) {
+  const fovRad = THREE.MathUtils.degToRad(camera.fov);
+  const hFovRad = 2 * Math.atan(Math.tan(fovRad / 2) * camera.aspect);
+  const fitVertical = radius / Math.sin(fovRad / 2);
+  const fitHorizontal = radius / Math.sin(hFovRad / 2);
+  return Math.max(fitVertical, fitHorizontal) * 0.88;
+}
 
 function fitCameraToObject(object) {
   const box = new THREE.Box3().setFromObject(object);
@@ -95,33 +101,19 @@ function fitCameraToObject(object) {
   const updatedCenter = updatedBox.getCenter(new THREE.Vector3());
   const sphere = updatedBox.getBoundingSphere(new THREE.Sphere());
   const radius = Math.max(sphere.radius, 0.5);
+  modelSphereRadius = radius;
 
-  const shadowExtent = radius * 1.65;
   keyLight.position.set(-radius * 1.4, radius * 2.2, radius * 1.5);
   keyLight.target.position.copy(updatedCenter);
-  keyLight.shadow.camera.left = -shadowExtent;
-  keyLight.shadow.camera.right = shadowExtent;
-  keyLight.shadow.camera.top = shadowExtent;
-  keyLight.shadow.camera.bottom = -shadowExtent;
-  keyLight.shadow.camera.near = 0.1;
-  keyLight.shadow.camera.far = radius * 8;
-  keyLight.shadow.camera.updateProjectionMatrix();
 
-  shadowFloor.scale.setScalar(Math.max(radius / 4, 0.5));
-
-  const fovRad = THREE.MathUtils.degToRad(camera.fov);
-  const hFovRad = 2 * Math.atan(Math.tan(fovRad / 2) * camera.aspect);
-  const fitVertical = radius / Math.sin(fovRad / 2);
-  const fitHorizontal = radius / Math.sin(hFovRad / 2);
-  const dist = Math.max(fitVertical, fitHorizontal) * 0.88;
-  const direction = new THREE.Vector3(-0.76, 0.34, 0.84).normalize();
+  const dist = computeResponsiveDistance(radius);
 
   camera.near = Math.max(radius * 0.01, 0.02);
   camera.far = radius * 60;
   camera.updateProjectionMatrix();
 
   defaultView.target.copy(updatedCenter);
-  defaultView.position.copy(updatedCenter).addScaledVector(direction, dist);
+  defaultView.position.copy(updatedCenter).addScaledVector(defaultDirection, dist);
 
   camera.position.copy(defaultView.position);
   controls.target.copy(defaultView.target);
@@ -141,8 +133,6 @@ function configureLoadedModel(root) {
 
   root.traverse((child) => {
     if (!child.isMesh) return;
-    child.castShadow = true;
-    child.receiveShadow = true;
 
     const materials = Array.isArray(child.material) ? child.material : [child.material];
     for (const mat of materials) {
@@ -171,30 +161,23 @@ loader.load(
   (gltf) => {
     const model = gltf.scene;
     configureLoadedModel(model);
-    scene.add(model);
-
-    fitCameraToObject(model);
-
-    loadingBarFill.style.width = '100%';
-    loadingStatus.textContent = 'Ready';
-    setTimeout(() => {
-      loadingOverlay.classList.add('hidden');
-    }, 150);
+    redBullLoader.complete(() => {
+      scene.add(model);
+      fitCameraToObject(model);
+      renderer.render(scene, camera);
+    });
   },
   (progress) => {
     if (progress.total > 0) {
       const pct = Math.min(99, Math.round((progress.loaded / progress.total) * 100));
-      loadingBarFill.style.width = `${pct}%`;
-      const loadedMb = (progress.loaded / (1024 * 1024)).toFixed(1);
-      const totalMb = (progress.total / (1024 * 1024)).toFixed(1);
-      loadingStatus.textContent = `Loading model (${loadedMb} / ${totalMb} MB)…`;
+      redBullLoader.setProgress(pct);
     } else {
-      loadingStatus.textContent = 'Parsing 3D geometry & textures…';
+      redBullLoader.setIndeterminate();
     }
   },
   (error) => {
     console.error('Failed to load Red-Bull-Studio-06.glb:', error);
-    loadingStatus.textContent = 'Failed to load Red-Bull-Studio-06.glb. Check console for details.';
+    redBullLoader.setError('Failed to load Red-Bull-Studio-06.glb');
   }
 );
 
@@ -207,7 +190,20 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+
+  if (modelSphereRadius > 0) {
+    const dist = computeResponsiveDistance(modelSphereRadius);
+    defaultView.position.copy(defaultView.target).addScaledVector(defaultDirection, dist);
+
+    const orbitDir = camera.position.clone().sub(controls.target);
+    if (orbitDir.lengthSq() > 0) {
+      orbitDir.normalize();
+      camera.position.copy(controls.target).addScaledVector(orbitDir, dist);
+      controls.update();
+    }
+  }
 });
 
 function animate() {
