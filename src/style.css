@@ -7,36 +7,24 @@
 }
 
 :root {
-  --bg-page: #0A4409;
-  --hero-fg: #B6FE00;
+  --bg-page: #E4332A;
+  --hero-fg: #ECE8DC;
   --text-main: #FAF7EC;
   --loader-bg: #3465A7;
   --loader-fg: #EFEE32;
   --accent-lime: #CFEA3D;
-  --word-font-size: clamp(46px, 12.2vw, 184px);
-  --hero-font-size: clamp(68px, 21.5vw, 350px);
+  --word-h: clamp(34px, 9.8vw, 148px);
   --frame-w: clamp(78px, 16vw, 224px);
   --frame-h: calc(var(--frame-w) * 1.25);
   --frame-gap: clamp(8px, 1.8vw, 26px);
   --join-gap: clamp(3px, 0.65vw, 9px);
+  --hero-word-h: clamp(54px, 15.5vw, 260px);
   --hero-gap: clamp(5px, 1vw, 16px);
 }
 
 ::selection {
   background: var(--accent-lime);
   color: var(--loader-bg);
-}
-
-.changa-one-regular {
-  font-family: "Changa One", sans-serif;
-  font-weight: 400;
-  font-style: normal;
-}
-
-.changa-one-regular-italic {
-  font-family: "Changa One", sans-serif;
-  font-weight: 400;
-  font-style: italic;
 }
 
 html,
@@ -53,52 +41,28 @@ body,
   user-select: none;
 }
 
-.paper-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  background-image: url('./assets/paper-wrinkle.webp');
-  background-size: cover;
-  background-position: center;
-  mix-blend-mode: multiply;
-  opacity: 0;
-  pointer-events: none;
-}
-
 .hero-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: var(--hero-gap);
-  padding: 5px clamp(12px, 3vw, 40px) 0;
+  padding: 0 clamp(12px, 3vw, 40px);
   background-color: transparent;
   color: var(--loader-fg);
   visibility: hidden;
-  transform-origin: center top;
+  transform-origin: center center;
   pointer-events: none;
 }
 
 .hero-backdrop .word-group {
   color: inherit;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.08) 0%,
-    rgba(0, 0, 0, 0.45) 40%,
-    #000 85%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.08) 0%,
-    rgba(0, 0, 0, 0.45) 40%,
-    #000 85%
-  );
 }
 
-.hero-backdrop .word-text {
-  font-size: var(--hero-font-size);
+.hero-backdrop .word-svg {
+  height: var(--hero-word-h);
 }
 
 #viewer-canvas {
@@ -151,12 +115,10 @@ body,
   will-change: transform;
 }
 
-.word-text {
+.word-svg {
   display: block;
-  font-size: var(--word-font-size);
-  line-height: 0.74;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
+  height: var(--word-h);
+  width: auto;
 }
 
 .image-container {
@@ -229,12 +191,12 @@ body,
 
 @media (max-width: 1024px) {
   :root {
-    --word-font-size: min(clamp(62px, 19vw, 140px), 20svh);
-    --hero-font-size: min(clamp(96px, 30vw, 240px), 28svh);
+    --word-h: min(clamp(50px, 15vw, 112px), 16svh);
     --frame-w: min(clamp(180px, 56vw, 360px), 42svh);
     --frame-h: var(--frame-w);
     --frame-gap: clamp(12px, 2.6vw, 24px);
     --join-gap: clamp(6px, 1.5vw, 14px);
+    --hero-word-h: min(clamp(76px, 23vw, 185px), 24svh);
     --hero-gap: clamp(10px, 2.5vw, 24px);
   }
 

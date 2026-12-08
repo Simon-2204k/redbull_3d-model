@@ -255,8 +255,10 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
   // Stop so the front axle lands at x = 0 (center of viewport)
   const stopX = -frontAxleLocalX;
 
+  const isCompactViewport = window.matchMedia('(max-width: 1024px)').matches;
   const drive = { x: edgeX };
   const drift = { angle: 0 };
+  const driftScale = { value: 1 };
   const burnout = { angle: 0 };
   let lastX = edgeX;
   let lastDrift = 0;
@@ -264,6 +266,7 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
 
   carGroup.position.set(edgeX, 0, 0);
   carGroup.rotation.set(0, 0, 0);
+  carGroup.scale.setScalar(1);
 
   const tl = gsap.timeline();
 
@@ -288,15 +291,35 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
         const theta = drift.angle;
         const deltaTheta = theta - lastDrift;
         lastDrift = theta;
+        const activeScale = driftScale.value;
 
+        carGroup.scale.setScalar(activeScale);
         carGroup.rotation.y = theta;
-        carGroup.position.x = stopX * Math.cos(theta);
-        carGroup.position.z = -stopX * Math.sin(theta);
+        carGroup.position.x = stopX * activeScale * Math.cos(theta);
+        carGroup.position.z = -stopX * activeScale * Math.sin(theta);
 
         // Front wheels stay fixed; only rear wheels spin as the tail drifts around
         spinWheels(rearWheels, deltaTheta * 2.8);
       },
     })
+    .to(
+      driftScale,
+      {
+        value: isCompactViewport ? 0.52 : 1,
+        duration: 0.45,
+        ease: 'power2.out',
+      },
+      '<'
+    )
+    .to(
+      driftScale,
+      {
+        value: 1,
+        duration: 0.45,
+        ease: 'power2.inOut',
+      },
+      '>0.7'
+    )
     // 3. Pause stopped at stopX, then spin only the rear wheels (burnout rev) + tyre smoke
     .to(
       burnout,

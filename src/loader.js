@@ -24,7 +24,6 @@ const TIMER_SECONDS = 2.0;
  */
 export function createRedBullLoader() {
   const appContainer = document.getElementById('app');
-  const paperOverlay = document.getElementById('paperOverlay');
   const loaderOverlay = document.getElementById('loaderOverlay');
   const heroBackdrop = document.getElementById('heroBackdrop');
   const wordRed = document.getElementById('wordRed');
@@ -167,54 +166,23 @@ export function createRedBullLoader() {
     },
   });
 
-  let heroRevealed = false;
-
-  function computeHeroScaleY() {
-    const heroRedText = heroBackdrop.querySelector('.word-red .word-text');
-    if (!heroRedText) return 1.8;
-    const prevTransform = heroBackdrop.style.transform;
-    heroBackdrop.style.transform = 'none';
-    const naturalHeight = heroRedText.getBoundingClientRect().height;
-    heroBackdrop.style.transform = prevTransform;
-    const isCompact = window.matchMedia('(max-width: 1024px)').matches;
-    const targetHeight = isCompact
-      ? Math.min(240, Math.max(110, window.innerHeight * 0.28))
-      : Math.min(580, Math.max(220, window.innerHeight * 0.6));
-    return naturalHeight > 0 ? targetHeight / naturalHeight : 1.8;
-  }
-
-  window.addEventListener('resize', () => {
-    if (!heroRevealed) return;
-    gsap.set(heroBackdrop, { scaleX: 1, scaleY: computeHeroScaleY(), y: 0 });
-  });
-
   function playOutro() {
     if (outroPlayed) return;
     outroPlayed = true;
 
     splitTl.eventCallback('onReverseComplete', () => {
-      // Match #heroBackdrop's initial downscaled width, height & center Y to loader's exact wordmark
-      const wordRedRect = wordRed.getBoundingClientRect();
-      const startY = wordRedRect.top - 5;
-      const heroRedText = heroBackdrop.querySelector('.word-red .word-text');
-      const heroRedRect = heroRedText ? heroRedText.getBoundingClientRect() : null;
-      const startScaleX =
-        wordRedRect.width > 0 && heroRedRect && heroRedRect.width > 0
-          ? wordRedRect.width / heroRedRect.width
-          : 0.65;
-      const startScaleY =
-        wordRedRect.height > 0 && heroRedRect && heroRedRect.height > 0
-          ? wordRedRect.height / heroRedRect.height
-          : 0.45;
-      const targetScaleY = computeHeroScaleY();
+      // Match #heroBackdrop's initial downscaled uniform transform to loader's exact wordmark
+      const loaderSvgHeight = wordRed.getBoundingClientRect().height;
+      const heroSvg = heroBackdrop.querySelector('.word-svg');
+      const heroSvgHeight = heroSvg ? heroSvg.getBoundingClientRect().height : 0;
+      const startBackdropScale =
+        loaderSvgHeight > 0 && heroSvgHeight > 0 ? loaderSvgHeight / heroSvgHeight : 0.65;
 
       gsap.set(heroBackdrop, {
         visibility: 'visible',
-        scaleX: startScaleX,
-        scaleY: startScaleY,
-        y: startY,
+        scale: startBackdropScale,
         color: '#EFEE32',
-        transformOrigin: 'center top',
+        transformOrigin: 'center center',
       });
 
       // Swap seamlessly to #heroBackdrop on the same blue #app background, then mount 3D scene
@@ -228,26 +196,13 @@ export function createRedBullLoader() {
       // Wait two frames so WebGL shader/texture upload finishes before GSAP animates
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          const revealTl = gsap.timeline({
-            onComplete: () => {
-              heroRevealed = true;
-            },
-          });
+          const revealTl = gsap.timeline();
 
           revealTl
             .to(
               [document.documentElement, document.body, appContainer],
               {
-                backgroundColor: '#0A4409',
-                duration: 0.85,
-                ease: 'power4.out',
-              },
-              0
-            )
-            .to(
-              paperOverlay,
-              {
-                opacity: 0.72,
+                backgroundColor: '#E4332A',
                 duration: 0.85,
                 ease: 'power4.out',
               },
@@ -256,12 +211,11 @@ export function createRedBullLoader() {
             .to(
               heroBackdrop,
               {
-                scaleX: 1,
-                scaleY: targetScaleY,
-                y: 0,
-                color: '#B6FE00',
+                scale: 1,
+                color: '#ECE8DC',
                 duration: 0.85,
                 ease: 'power4.out',
+                clearProps: 'transform',
               },
               0
             )
@@ -284,12 +238,10 @@ export function createRedBullLoader() {
     splitTl.reverse();
   }
 
-  // Pre-decode all WebP images and load Changa One font before starting the sequence
-  const fontReady = document.fonts ? document.fonts.ready : Promise.resolve();
-  Promise.all([
-    fontReady,
-    ...images.map((img) => (img.decode ? img.decode().catch(() => { }) : Promise.resolve())),
-  ]).then(() => {
+  // Pre-decode all WebP images before starting the sequence
+  Promise.all(
+    images.map((img) => (img.decode ? img.decode().catch(() => { }) : Promise.resolve()))
+  ).then(() => {
     gsap.delayedCall(HOLD_SECONDS, () => {
       splitTl.eventCallback('onComplete', () => {
         timerTl.play();
