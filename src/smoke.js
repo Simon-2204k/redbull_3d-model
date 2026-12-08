@@ -44,6 +44,7 @@ export function createTyreSmokeEffect(scene) {
   let elapsed = 0;
   let lastFrame = -1;
   let mirrorX = false;
+  let activeScaleFactor = 1;
   let startX = 0;
   let startY = 0;
 
@@ -60,7 +61,7 @@ export function createTyreSmokeEffect(scene) {
 
   
   return {
-    play(rearWheelNode, { flipX = false } = {}) {
+    play(rearWheelNode, { flipX = false, scaleFactor = 1 } = {}) {
       if (rearWheelNode) {
         rearWheelNode.getWorldPosition(originVec);
       } else {
@@ -68,16 +69,17 @@ export function createTyreSmokeEffect(scene) {
       }
 
       mirrorX = flipX;
+      activeScaleFactor = scaleFactor;
       active = true;
       elapsed = 0;
       lastFrame = -1;
 
       const directionSign = mirrorX ? -1 : 1;
-      startX = originVec.x + directionSign * 0.16;
-      startY = 0.06;
+      startX = originVec.x + directionSign * 0.16 * activeScaleFactor;
+      startY = 0.06 * activeScaleFactor;
 
-      sprite.position.set(startX, startY, originVec.z + 0.25);
-      sprite.scale.setScalar(1.05);
+      sprite.position.set(startX, startY, originVec.z + 0.25 * activeScaleFactor);
+      sprite.scale.setScalar(1.05 * activeScaleFactor);
       material.opacity = 0.95;
       applyFrameUV(0);
       lastFrame = 0;
@@ -98,10 +100,10 @@ export function createTyreSmokeEffect(scene) {
 
       // Gradually expand and drift smoke away from the rear wheel
       const directionSign = mirrorX ? -1 : 1;
-      const easedScale = THREE.MathUtils.lerp(1.05, 2.25, progress);
+      const easedScale = THREE.MathUtils.lerp(1.05, 2.25, progress) * activeScaleFactor;
       sprite.scale.setScalar(easedScale);
-      sprite.position.x = startX + directionSign * progress * 0.85;
-      sprite.position.y = startY + progress * 0.1;
+      sprite.position.x = startX + directionSign * progress * 0.85 * activeScaleFactor;
+      sprite.position.y = startY + progress * 0.1 * activeScaleFactor;
 
       material.opacity = progress > 0.7 ? ((1 - progress) / 0.3) * 0.95 : 0.95;
 

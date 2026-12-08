@@ -220,6 +220,10 @@ function unlockUserInteraction() {
   canvas.style.cursor = '';
 }
 
+function getStep1And2Scale() {
+  return window.matchMedia('(max-width: 1024px)').matches ? 0.52 : 1;
+}
+
 function playFinalHeroArrival(carGroup, allWheels, radius) {
   setHeroCamera(radius);
 
@@ -227,6 +231,7 @@ function playFinalHeroArrival(carGroup, allWheels, radius) {
   const drive = { x: startX };
   let lastX = startX;
 
+  carGroup.scale.setScalar(1);
   carGroup.position.set(startX, 0, 0);
   carGroup.rotation.set(0, 0, 0);
 
@@ -249,37 +254,36 @@ function playFinalHeroArrival(carGroup, allWheels, radius) {
 function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
   setLeftSideCamera(radius);
 
+  const activeScale = getStep1And2Scale();
   const edgeX = getSideEdgeDistance(radius);
   const frontWheel = findWheelNode(model, 'Front L | wheel assembly');
   const frontAxleLocalX = frontWheel ? frontWheel.position.x + model.position.x : -radius * 0.65;
   // Stop so the front axle lands at x = 0 (center of viewport)
-  const stopX = -frontAxleLocalX;
+  const scaledStopX = -frontAxleLocalX * activeScale;
 
-  const isCompactViewport = window.matchMedia('(max-width: 1024px)').matches;
   const drive = { x: edgeX };
   const drift = { angle: 0 };
-  const driftScale = { value: 1 };
   const burnout = { angle: 0 };
   let lastX = edgeX;
   let lastDrift = 0;
   let lastBurnout = 0;
 
+  carGroup.scale.setScalar(activeScale);
   carGroup.position.set(edgeX, 0, 0);
   carGroup.rotation.set(0, 0, 0);
-  carGroup.scale.setScalar(1);
 
   const tl = gsap.timeline();
 
   // 1. Drive in from right until front axle reaches viewport center (x = 0)
   tl.to(drive, {
-    x: stopX,
+    x: scaledStopX,
     duration: 1.4,
     ease: 'power2.out',
     onUpdate: () => {
       const forwardDelta = Math.abs(drive.x - lastX);
       lastX = drive.x;
       carGroup.position.x = drive.x;
-      spinWheels(allWheels, forwardDelta / WHEEL_RADIUS);
+      spinWheels(allWheels, forwardDelta / (WHEEL_RADIUS * activeScale));
     },
   })
     // 2. Real drift: front axle stays locked at center (0,0,0) while rear swings 360° around it
@@ -291,36 +295,16 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
         const theta = drift.angle;
         const deltaTheta = theta - lastDrift;
         lastDrift = theta;
-        const activeScale = driftScale.value;
 
-        carGroup.scale.setScalar(activeScale);
         carGroup.rotation.y = theta;
-        carGroup.position.x = stopX * activeScale * Math.cos(theta);
-        carGroup.position.z = -stopX * activeScale * Math.sin(theta);
+        carGroup.position.x = scaledStopX * Math.cos(theta);
+        carGroup.position.z = -scaledStopX * Math.sin(theta);
 
         // Front wheels stay fixed; only rear wheels spin as the tail drifts around
         spinWheels(rearWheels, deltaTheta * 2.8);
       },
     })
-    .to(
-      driftScale,
-      {
-        value: isCompactViewport ? 0.52 : 1,
-        duration: 0.45,
-        ease: 'power2.out',
-      },
-      '<'
-    )
-    .to(
-      driftScale,
-      {
-        value: 1,
-        duration: 0.45,
-        ease: 'power2.inOut',
-      },
-      '>0.7'
-    )
-    // 3. Pause stopped at stopX, then spin only the rear wheels (burnout rev) + tyre smoke
+    // 3. Pause stopped at scaledStopX, then spin only the rear wheels (burnout rev) + tyre smoke
     .to(
       burnout,
       {
@@ -328,7 +312,7 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
         duration: 0.85,
         ease: 'power2.in',
         onStart: () => {
-          tyreSmoke.play(rearWheels[0], { flipX: false });
+          tyreSmoke.play(rearWheels[0], { flipX: false, scaleFactor: activeScale });
         },
         onUpdate: () => {
           const delta = burnout.angle - lastBurnout;
@@ -347,7 +331,7 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
         const forwardDelta = Math.abs(drive.x - lastX);
         lastX = drive.x;
         carGroup.position.x = drive.x;
-        spinWheels(allWheels, forwardDelta / WHEEL_RADIUS);
+        spinWheels(allWheels, forwardDelta / (WHEEL_RADIUS * activeScale));
       },
     });
 
@@ -366,12 +350,14 @@ function getDiagonalEdgeDistance(radius) {
 }
 
 function playDiagonalDriveIn(carGroup, wheels, radius) {
+  const activeScale = getStep1And2Scale();
   const edgeDistance = getDiagonalEdgeDistance(radius);
   const startDistance = -edgeDistance;
   const endDistance = edgeDistance;
   const drive = { distance: startDistance };
   let lastDistance = startDistance;
 
+  carGroup.scale.setScalar(activeScale);
   carGroup.position.copy(moveDir).multiplyScalar(startDistance);
 
   return gsap.to(drive, {
@@ -384,7 +370,7 @@ function playDiagonalDriveIn(carGroup, wheels, radius) {
 
       carGroup.position.copy(moveDir).multiplyScalar(drive.distance);
 
-      const wheelAngleDelta = delta / WHEEL_RADIUS;
+      const wheelAngleDelta = delta / (WHEEL_RADIUS * activeScale);
       for (const wheel of wheels) {
         wheel.rotation.z += wheelAngleDelta;
       }
