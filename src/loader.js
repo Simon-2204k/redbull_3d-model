@@ -32,6 +32,7 @@ export function createRedBullLoader() {
   const loadingLabel = document.getElementById('loadingLabel');
   const loadingPercent = document.getElementById('loadingPercent');
   const viewerCanvas = document.getElementById('viewer-canvas');
+  const sceneHud = document.getElementById('sceneHud');
 
   // Mirror the exact REDBULL wordmark behind the 3D canvas
   if (heroBackdrop && wordRed && wordBull) {
@@ -82,30 +83,56 @@ export function createRedBullLoader() {
     images[activeImageIndex]?.classList.add('is-active');
   }
 
-  // Initial state: REDBULL joined, #imageContainer at width 0 in center, inner image at 1.5x, car off-screen below
+  const isVerticalLayout = window.matchMedia('(max-width: 1024px)').matches;
+
+  // Initial state: REDBULL joined, #imageContainer collapsed at center, inner image at 1.5x, car off-screen below
   gsap.set([loadingLabel, loadingPercent], { opacity: 1 });
-  gsap.set(viewerCanvas, { yPercent: 100, opacity: 1 });
-  gsap.set(imageContainer, {
-    width: 0,
-    marginLeft: 'calc(var(--join-gap) / 2)',
-    marginRight: 'calc(var(--join-gap) / 2)',
-    transformOrigin: 'center center',
-  });
+  gsap.set(
+    imageContainer,
+    isVerticalLayout
+      ? {
+          width: 'var(--frame-w)',
+          height: 0,
+          marginLeft: 0,
+          marginRight: 0,
+          marginTop: 'calc(var(--join-gap) / 2)',
+          marginBottom: 'calc(var(--join-gap) / 2)',
+          transformOrigin: 'center center',
+        }
+      : {
+          width: 0,
+          marginLeft: 'calc(var(--join-gap) / 2)',
+          marginRight: 'calc(var(--join-gap) / 2)',
+          transformOrigin: 'center center',
+        }
+  );
   gsap.set(imageWrapper, {
     scale: 1.5,
     transformOrigin: 'center center',
   });
+  gsap.set(viewerCanvas, { yPercent: 100, opacity: 1 });
   updatePercentText();
 
-  // Symmetric open/close timeline (play() opens from center, reverse() closes to center)
+  // Symmetric open/close timeline (horizontal on desktop, up-and-down on phone/tablet)
   const splitTl = gsap.timeline({ paused: true });
-  splitTl.to(imageContainer, {
-    width: 'var(--frame-w)',
-    marginLeft: 'var(--frame-gap)',
-    marginRight: 'var(--frame-gap)',
-    duration: EXPAND_SECONDS,
-    ease: 'power3.inOut',
-  });
+  splitTl.to(
+    imageContainer,
+    isVerticalLayout
+      ? {
+          height: 'var(--frame-h)',
+          marginTop: 'var(--frame-gap)',
+          marginBottom: 'var(--frame-gap)',
+          duration: EXPAND_SECONDS,
+          ease: 'power3.inOut',
+        }
+      : {
+          width: 'var(--frame-w)',
+          marginLeft: 'var(--frame-gap)',
+          marginRight: 'var(--frame-gap)',
+          duration: EXPAND_SECONDS,
+          ease: 'power3.inOut',
+        }
+  );
 
   // Inner image scales from 1.5 -> 1 while container expands (before images swap)
   const imageScaleTween = gsap.to(imageWrapper, {
@@ -154,6 +181,8 @@ export function createRedBullLoader() {
 
       gsap.set(heroBackdrop, {
         scale: startBackdropScale,
+        backgroundColor: '#3465A7',
+        color: '#EFEE32',
         transformOrigin: 'center center',
       });
 
@@ -175,6 +204,8 @@ export function createRedBullLoader() {
               heroBackdrop,
               {
                 scale: 1,
+                backgroundColor: '#E4332A',
+                color: '#ECE8DC',
                 duration: 0.85,
                 ease: 'power4.out',
                 clearProps: 'transform',
@@ -189,6 +220,15 @@ export function createRedBullLoader() {
                 ease: 'power4.out',
               },
               '>'
+            )
+            .to(
+              sceneHud,
+              {
+                opacity: 0.9,
+                duration: 0.55,
+                ease: 'power2.out',
+              },
+              '-=0.45'
             );
         });
       });
@@ -233,7 +273,8 @@ export function createRedBullLoader() {
       }
     },
     setIndeterminate() {
-      modelPercent = Math.max(modelPercent, 72);
+      const nextPercent = Math.min(96, Math.max(72, modelPercent + 4));
+      this.setProgress(nextPercent);
     },
     complete(onMountScene) {
       modelLoaded = true;

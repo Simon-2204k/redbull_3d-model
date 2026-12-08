@@ -155,6 +155,7 @@ function configureLoadedModel(root) {
   });
 }
 
+const EXPECTED_GLB_BYTES = 15363832;
 const loader = new GLTFLoader();
 loader.load(
   modelUrl,
@@ -168,8 +169,9 @@ loader.load(
     });
   },
   (progress) => {
-    if (progress.total > 0) {
-      const pct = Math.min(99, Math.round((progress.loaded / progress.total) * 100));
+    const total = progress.total > 0 ? progress.total : EXPECTED_GLB_BYTES;
+    if (progress.loaded > 0 && total > 0) {
+      const pct = Math.min(99, Math.round((progress.loaded / total) * 100));
       redBullLoader.setProgress(pct);
     } else {
       redBullLoader.setIndeterminate();
