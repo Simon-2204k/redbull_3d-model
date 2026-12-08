@@ -9,19 +9,10 @@ const LOADER_IMAGES = Object.keys(imageModules)
   .sort()
   .map((key) => imageModules[key]);
 
-// Timing constants
 const HOLD_SECONDS = 0.3;
 const EXPAND_SECONDS = 0.75;
 const TIMER_SECONDS = 2.0;
 
-/**
- * GSAP REDBULL preloader:
- * 1. Pre-decodes all WebP images before animating so there is zero frame lag.
- * 2. Holds REDBULL joined in center at 0%.
- * 3. Expands #imageContainer symmetrically from center while scaling #imageWrapper 1.5 -> 1.
- * 4. Runs the 0-100% timer after expand/scale, switching images in sync with the timer.
- * 5. Calls splitTl.reverse() with symmetric power3.inOut so closing mirrors opening smoothly.
- */
 export function createRedBullLoader() {
   const appContainer = document.getElementById('app');
   const loaderOverlay = document.getElementById('loaderOverlay');
@@ -33,7 +24,6 @@ export function createRedBullLoader() {
   const loadingLabel = document.getElementById('loadingLabel');
   const loadingPercent = document.getElementById('loadingPercent');
 
-  // Mirror the exact REDBULL Changa One wordmark behind the 3D canvas
   if (heroBackdrop && wordRed && wordBull) {
     const redClone = wordRed.cloneNode(true);
     const bullClone = wordBull.cloneNode(true);
@@ -85,7 +75,6 @@ export function createRedBullLoader() {
 
   const isVerticalLayout = window.matchMedia('(max-width: 1024px)').matches;
 
-  // Initial state: REDBULL joined, #imageContainer collapsed at center, inner image at 1.5x, car off-screen below
   gsap.set([loadingLabel, loadingPercent], { opacity: 1 });
   gsap.set(
     imageContainer,
@@ -112,7 +101,6 @@ export function createRedBullLoader() {
   });
   updatePercentText();
 
-  // Symmetric open/close timeline (horizontal on desktop, up-and-down on phone/tablet)
   const splitTl = gsap.timeline({ paused: true });
   splitTl.to(
     imageContainer,
@@ -133,7 +121,6 @@ export function createRedBullLoader() {
       }
   );
 
-  // Inner image scales from 1.5 -> 1 while container expands (before images swap)
   const imageScaleTween = gsap.to(imageWrapper, {
     scale: 1,
     duration: EXPAND_SECONDS,
@@ -141,7 +128,6 @@ export function createRedBullLoader() {
     paused: true,
   });
 
-  // 0-100% timer timeline (starts right after expand + 1.5 -> 1 scale finish)
   const timerTl = gsap.timeline({ paused: true });
   timerTl.to(timer, {
     value: 100,
@@ -171,7 +157,6 @@ export function createRedBullLoader() {
     outroPlayed = true;
 
     splitTl.eventCallback('onReverseComplete', () => {
-      // Match #heroBackdrop's initial downscaled uniform transform to loader's exact wordmark
       const loaderSvgHeight = wordRed.getBoundingClientRect().height;
       const heroSvg = heroBackdrop.querySelector('.word-svg');
       const heroSvgHeight = heroSvg ? heroSvg.getBoundingClientRect().height : 0;
@@ -185,7 +170,6 @@ export function createRedBullLoader() {
         transformOrigin: 'center center',
       });
 
-      // Swap seamlessly to #heroBackdrop on the same blue #app background, then mount 3D scene
       loaderOverlay.classList.add('is-done');
 
       if (mountSceneCallback) {
@@ -193,7 +177,6 @@ export function createRedBullLoader() {
         mountSceneCallback = null;
       }
 
-      // Wait two frames so WebGL shader/texture upload finishes before GSAP animates
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           const revealTl = gsap.timeline();
@@ -238,9 +221,8 @@ export function createRedBullLoader() {
     splitTl.reverse();
   }
 
-  // Pre-decode all WebP images before starting the sequence
   Promise.all(
-    images.map((img) => (img.decode ? img.decode().catch(() => { }) : Promise.resolve()))
+    images.map((img) => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()))
   ).then(() => {
     gsap.delayedCall(HOLD_SECONDS, () => {
       splitTl.eventCallback('onComplete', () => {

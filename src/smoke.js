@@ -8,12 +8,6 @@ const ANIMATION_DURATION = 1.0;
 
 const originVec = new THREE.Vector3();
 
-/**
- * Creates a reusable, preloaded 4x4 sprite-sheet tyre smoke effect.
- * Zero per-frame allocations; updates UV offsets with delta time.
- */
-
-
 export function createTyreSmokeEffect(scene) {
   const textureLoader = new THREE.TextureLoader();
   const smokeTexture = textureLoader.load(smokeSheetUrl);
@@ -36,7 +30,6 @@ export function createTyreSmokeEffect(scene) {
   const sprite = new THREE.Sprite(material);
   sprite.visible = false;
   sprite.renderOrder = 10;
-  // Ground baseline sits ~22% up from cell bottom; origin tail sits toward left side
   sprite.center.set(0.25, 0.22);
   scene.add(sprite);
 
@@ -59,8 +52,11 @@ export function createTyreSmokeEffect(scene) {
     smokeTexture.offset.y = 1 - (row + 1) * stepY;
   }
 
-  
   return {
+    warmUp(renderer) {
+      renderer.initTexture?.(smokeTexture);
+    },
+
     play(rearWheelNode, { flipX = false, scaleFactor = 1 } = {}) {
       if (rearWheelNode) {
         rearWheelNode.getWorldPosition(originVec);
@@ -98,7 +94,6 @@ export function createTyreSmokeEffect(scene) {
         applyFrameUV(frameIndex);
       }
 
-      // Gradually expand and drift smoke away from the rear wheel
       const directionSign = mirrorX ? -1 : 1;
       const easedScale = THREE.MathUtils.lerp(1.05, 2.25, progress) * activeScaleFactor;
       sprite.scale.setScalar(easedScale);

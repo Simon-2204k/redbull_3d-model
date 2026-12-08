@@ -1,19 +1,9 @@
-# Dependencies
 node_modules/
-
-# Build output
 dist/
-
-# Logs
 *.log
 npm-debug.log*
-
-# Environment files
 .env
 .env.*
-
-# OS / Editor
 .DS_Store
 Thumbs.db
-
 mistakes.md

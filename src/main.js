@@ -87,6 +87,10 @@ const defaultView = {
   target: new THREE.Vector3(0, 0, 0),
 };
 const defaultDirection = new THREE.Vector3(0, 1, 0.14).normalize();
+const sideDirection = new THREE.Vector3(0, 0.18, 1).normalize();
+const heroDirection = new THREE.Vector3(-0.76, 0.34, 0.84).normalize();
+const orbitScratchVec = new THREE.Vector3();
+
 const DIAGONAL_DEG = 38;
 const DIAGONAL_RAD = THREE.MathUtils.degToRad(DIAGONAL_DEG);
 const CAR_YAW = Math.PI - DIAGONAL_RAD;
@@ -97,7 +101,10 @@ const WHEEL_NAMES = [
   'Rear L | wheel assembly',
   'Rear R | wheel assembly',
 ];
+const REAR_WHEEL_NAMES = ['Rear L | wheel assembly', 'Rear R | wheel assembly'];
 const moveDir = new THREE.Vector3(Math.cos(DIAGONAL_RAD), 0, Math.sin(DIAGONAL_RAD));
+const EXPECTED_GLB_BYTES = 15363832;
+
 let modelSphereRadius = 0;
 
 function computeResponsiveDistance(radius) {
@@ -106,6 +113,24 @@ function computeResponsiveDistance(radius) {
   const fitVertical = radius / Math.sin(fovRad / 2);
   const fitHorizontal = radius / Math.sin(hFovRad / 2);
   return Math.max(fitVertical, fitHorizontal) * 0.88;
+}
+
+function getViewHalfExtents(radius) {
+  const dist = computeResponsiveDistance(radius);
+  const fovRad = THREE.MathUtils.degToRad(camera.fov);
+  const halfH = dist * Math.tan(fovRad / 2);
+  return { halfH, halfW: halfH * camera.aspect };
+}
+
+function setCameraView(direction, radius) {
+  const dist = computeResponsiveDistance(radius);
+  defaultDirection.copy(direction);
+  defaultView.target.set(0, radius * 0.14, 0);
+  defaultView.position.copy(defaultView.target).addScaledVector(direction, dist);
+
+  camera.position.copy(defaultView.position);
+  controls.target.copy(defaultView.target);
+  controls.update();
 }
 
 function fitCameraToObject(carGroup, model) {
@@ -144,9 +169,6 @@ function fitCameraToObject(carGroup, model) {
   controls.update();
 }
 
-const sideDirection = new THREE.Vector3(0, 0.18, 1).normalize();
-const REAR_WHEEL_NAMES = ['Rear L | wheel assembly', 'Rear R | wheel assembly'];
-
 function findWheelNode(model, rawName) {
   return (
     model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(rawName)) ||
@@ -163,54 +185,28 @@ function getWheelGroup(model, names) {
   return wheels;
 }
 
-function getWheelAssemblies(model) {
-  return getWheelGroup(model, WHEEL_NAMES);
-}
-
-function getSideEdgeDistance(radius) {
-  const dist = computeResponsiveDistance(radius);
-  const fovRad = THREE.MathUtils.degToRad(camera.fov);
-  const halfH = dist * Math.tan(fovRad / 2);
-  const halfW = halfH * camera.aspect;
-  return halfW + radius * 1.25;
-}
-
-function setLeftSideCamera(radius) {
-  const dist = computeResponsiveDistance(radius);
-  defaultDirection.copy(sideDirection);
-  defaultView.target.set(0, radius * 0.14, 0);
-  defaultView.position.copy(defaultView.target).addScaledVector(sideDirection, dist);
-
-  camera.position.copy(defaultView.position);
-  controls.target.copy(defaultView.target);
-  controls.update();
-}
-
 function spinWheels(wheels, angleDelta) {
   for (const wheel of wheels) {
     wheel.rotation.z += angleDelta;
   }
 }
 
-const heroDirection = new THREE.Vector3(-0.76, 0.34, 0.84).normalize();
-
-function setHeroCamera(radius) {
-  const dist = computeResponsiveDistance(radius);
-  defaultDirection.copy(heroDirection);
-  defaultView.target.set(0, radius * 0.14, 0);
-  defaultView.position.copy(defaultView.target).addScaledVector(heroDirection, dist);
-
-  camera.position.copy(defaultView.position);
-  controls.target.copy(defaultView.target);
-  controls.update();
+function getSideEdgeDistance(radius) {
+  const { halfW } = getViewHalfExtents(radius);
+  return halfW + radius * 1.25;
 }
 
 function getHeroEdgeDistance(radius) {
-  const dist = computeResponsiveDistance(radius);
-  const fovRad = THREE.MathUtils.degToRad(camera.fov);
-  const halfH = dist * Math.tan(fovRad / 2);
-  const halfW = halfH * camera.aspect;
+  const { halfW } = getViewHalfExtents(radius);
   return halfW * 2.1 + radius * 2.2;
+}
+
+function getDiagonalEdgeDistance(radius) {
+  const { halfH, halfW } = getViewHalfExtents(radius);
+  return (
+    Math.min(halfW / Math.cos(DIAGONAL_RAD), halfH / Math.sin(DIAGONAL_RAD)) +
+    radius * 1.7
+  );
 }
 
 function unlockUserInteraction() {
@@ -225,7 +221,7 @@ function getStep1And2Scale() {
 }
 
 function playFinalHeroArrival(carGroup, allWheels, radius) {
-  setHeroCamera(radius);
+  setCameraView(heroDirection, radius);
 
   const startX = getHeroEdgeDistance(radius);
   const drive = { x: startX };
@@ -252,13 +248,12 @@ function playFinalHeroArrival(carGroup, allWheels, radius) {
 }
 
 function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
-  setLeftSideCamera(radius);
+  setCameraView(sideDirection, radius);
 
   const activeScale = getStep1And2Scale();
   const edgeX = getSideEdgeDistance(radius);
   const frontWheel = findWheelNode(model, 'Front L | wheel assembly');
   const frontAxleLocalX = frontWheel ? frontWheel.position.x + model.position.x : -radius * 0.65;
-  // Stop so the front axle lands at x = 0 (center of viewport)
   const scaledStopX = -frontAxleLocalX * activeScale;
 
   const drive = { x: edgeX };
@@ -274,7 +269,6 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
 
   const tl = gsap.timeline();
 
-  // 1. Drive in from right until front axle reaches viewport center (x = 0)
   tl.to(drive, {
     x: scaledStopX,
     duration: 1.4,
@@ -286,7 +280,6 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
       spinWheels(allWheels, forwardDelta / (WHEEL_RADIUS * activeScale));
     },
   })
-    // 2. Real drift: front axle stays locked at center (0,0,0) while rear swings 360° around it
     .to(drift, {
       angle: Math.PI * 2,
       duration: 1.6,
@@ -300,11 +293,9 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
         carGroup.position.x = scaledStopX * Math.cos(theta);
         carGroup.position.z = -scaledStopX * Math.sin(theta);
 
-        // Front wheels stay fixed; only rear wheels spin as the tail drifts around
         spinWheels(rearWheels, deltaTheta * 2.8);
       },
     })
-    // 3. Pause stopped at scaledStopX, then spin only the rear wheels (burnout rev) + tyre smoke
     .to(
       burnout,
       {
@@ -322,7 +313,6 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
       },
       '+=0.35'
     )
-    // 4. Launch forward to the left off-screen
     .to(drive, {
       x: -edgeX,
       duration: 1.15,
@@ -336,17 +326,6 @@ function playSideSpinAndExit(carGroup, model, allWheels, rearWheels, radius) {
     });
 
   return tl;
-}
-
-function getDiagonalEdgeDistance(radius) {
-  const dist = computeResponsiveDistance(radius);
-  const fovRad = THREE.MathUtils.degToRad(camera.fov);
-  const halfH = dist * Math.tan(fovRad / 2);
-  const halfW = halfH * camera.aspect;
-  return (
-    Math.min(halfW / Math.cos(DIAGONAL_RAD), halfH / Math.sin(DIAGONAL_RAD)) +
-    radius * 1.7
-  );
 }
 
 function playDiagonalDriveIn(carGroup, wheels, radius) {
@@ -369,11 +348,7 @@ function playDiagonalDriveIn(carGroup, wheels, radius) {
       lastDistance = drive.distance;
 
       carGroup.position.copy(moveDir).multiplyScalar(drive.distance);
-
-      const wheelAngleDelta = delta / (WHEEL_RADIUS * activeScale);
-      for (const wheel of wheels) {
-        wheel.rotation.z += wheelAngleDelta;
-      }
+      spinWheels(wheels, delta / (WHEEL_RADIUS * activeScale));
     },
   });
 }
@@ -411,7 +386,6 @@ function configureLoadedModel(root) {
   });
 }
 
-const EXPECTED_GLB_BYTES = 15363832;
 const loader = new GLTFLoader();
 loader.load(
   modelUrl,
@@ -421,15 +395,15 @@ loader.load(
 
     const carGroup = new THREE.Group();
     carGroup.add(model);
-    const wheels = getWheelAssemblies(model);
+    const wheels = getWheelGroup(model, WHEEL_NAMES);
     const rearWheels = getWheelGroup(model, REAR_WHEEL_NAMES);
 
     redBullLoader.complete(
       () => {
-        // Warm up shaders & textures at (0,0,0) while canvas is hidden so there is zero mid-drive stall
         canvas.style.visibility = 'hidden';
         scene.add(carGroup);
         fitCameraToObject(carGroup, model);
+        tyreSmoke.warmUp(renderer);
         renderer.compile(scene, camera);
         renderer.render(scene, camera);
         carGroup.position
@@ -487,10 +461,10 @@ window.addEventListener('resize', () => {
     const dist = computeResponsiveDistance(modelSphereRadius);
     defaultView.position.copy(defaultView.target).addScaledVector(defaultDirection, dist);
 
-    const orbitDir = camera.position.clone().sub(controls.target);
-    if (orbitDir.lengthSq() > 0) {
-      orbitDir.normalize();
-      camera.position.copy(controls.target).addScaledVector(orbitDir, dist);
+    orbitScratchVec.copy(camera.position).sub(controls.target);
+    if (orbitScratchVec.lengthSq() > 0) {
+      orbitScratchVec.normalize();
+      camera.position.copy(controls.target).addScaledVector(orbitScratchVec, dist);
       controls.update();
     }
   }
